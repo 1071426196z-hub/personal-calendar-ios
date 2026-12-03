@@ -78,9 +78,11 @@ final class CalendarPagingTests: XCTestCase {
         let pager = app.scrollViews["calendar-pager"]
         let period = app.buttons["calendar-period"]
         XCTAssertTrue(pager.waitForExistence(timeout: 30))
+        waitFor(period, key: "value", toEqual: "2026年11月")
         let start = pager.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.45))
         let end = pager.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.45))
-        start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        // Stop before lifting: a short drag released with velocity can legitimately turn a page.
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 1)
         waitFor(period, key: "value", toEqual: "2026年11月")
         pager.swipeLeft(velocity: .fast)
         waitFor(period, key: "value", toEqual: "2026年12月")
