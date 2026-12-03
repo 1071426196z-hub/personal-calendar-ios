@@ -1,28 +1,33 @@
 import XCTest
 
 final class CalendarPagingTests: XCTestCase {
-    func testSingleArrangementTitlesInMonth() {
+    func testSingleArrangementTitlesInMonth() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--verify-month-labels"]
         app.launch()
-        let single = app.buttons["calendar-day-2027-01-12"]
-        XCTAssertTrue(single.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["calendar-day-2027-01-12"].firstMatch.waitForExistence(timeout: 30))
+        func visibleDay(_ key: String) throws -> XCUIElement {
+            // Neighboring pages repeat dates at month boundaries. Target the visible cell.
+            try XCTUnwrap(app.buttons.matching(identifier: "calendar-day-\(key)")
+                .allElementsBoundByIndex.first(where: { $0.isHittable }), "No visible date cell for \(key)")
+        }
+        let single = try visibleDay("2027-01-12")
         XCTAssertTrue(single.label.contains("看牙"))
-        let holiday = app.buttons["calendar-day-2027-01-01"]
+        let holiday = try visibleDay("2027-01-01")
         XCTAssertTrue(holiday.label.contains("元旦") && holiday.label.contains("新年出游"))
-        let festival = app.buttons["calendar-day-2027-01-15"]
+        let festival = try visibleDay("2027-01-15")
         XCTAssertTrue(festival.label.contains("腊八节") && festival.label.contains("体检"))
-        let multiple = app.buttons["calendar-day-2027-01-13"]
+        let multiple = try visibleDay("2027-01-13")
         XCTAssertFalse(multiple.label.contains("项目例会") || multiple.label.contains("晚上聚餐"))
-        XCTAssertTrue(app.buttons["calendar-day-2027-01-14"].label.contains("提前准备资料参加年度项目复盘会议"))
-        XCTAssertTrue(app.buttons["calendar-day-2027-01-29"].label.contains("农历生日"))
+        XCTAssertTrue(try visibleDay("2027-01-14").label.contains("提前准备资料参加年度项目复盘会议"))
+        XCTAssertTrue(try visibleDay("2027-01-29").label.contains("农历生日"))
         single.tap()
         waitFor(app.staticTexts["calendar-selected-date"], key: "label", toEqual: "1月12日")
         attach(app, name: "1.7-Single-Arrangement-Titles")
         app.scrollViews["calendar-pager"].swipeLeft()
         app.scrollViews["calendar-pager"].swipeRight()
-        XCTAssertTrue(app.buttons["calendar-day-2027-01-12"].label.contains("看牙"))
+        XCTAssertTrue(try visibleDay("2027-01-12").label.contains("看牙"))
     }
 
     func testSettingsAndSharedWidgetPreviews() {
