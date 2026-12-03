@@ -12,7 +12,7 @@ struct PersonalCalendarApp: App {
     init() {
         #if targetEnvironment(simulator)
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("--verify-calendar-paging") || arguments.contains("--verify-settings-screen") || arguments.contains("--verify-widget-screen") {
+        if arguments.contains("--verify-calendar-paging") || arguments.contains("--verify-settings-screen") || arguments.contains("--verify-widget-screen") || arguments.contains("--verify-month-labels") {
             UserDefaults.standard.set(CalendarWeekStart.monday.rawValue, forKey: CalendarPreferences.weekStartKey)
             UserDefaults.standard.set(true, forKey: CalendarPreferences.showAlmanacKey)
             UserDefaults.standard.set(arguments.contains("--verify-dark-mode") ? "dark" : "light", forKey: CalendarPreferences.appearanceKey)
@@ -158,6 +158,9 @@ struct CalendarHome: View {
 
     private static var initialSelection: CivilDay {
         #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--verify-month-labels") {
+            return CivilDay(2027, 1, 15)
+        }
         if ProcessInfo.processInfo.arguments.contains("--verify-calendar-paging") {
             return CivilDay(2026, 11, 17)
         }

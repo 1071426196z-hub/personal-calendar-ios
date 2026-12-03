@@ -401,6 +401,7 @@ struct CalendarCellSnapshot: Identifiable {
     let day: CivilDay
     let facts: DayFacts?
     let kinds: [EventKind]
+    let singleItemTitle: String?
     var id: CivilDay { day }
 }
 
@@ -457,6 +458,20 @@ final class CalendarStore: ObservableObject {
                              sample: true)
             ]
         }
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--verify-month-labels") {
+            items = [
+                CalendarItem(id: "label-holiday", kind: .event, title: "新年出游", date: "2027-01-01", endDate: "2027-01-01", allDay: true),
+                CalendarItem(id: "label-term", kind: .countdown, title: "取快递", date: "2027-01-05"),
+                CalendarItem(id: "label-single", kind: .event, title: "看牙", date: "2027-01-12", endDate: "2027-01-12", allDay: true),
+                CalendarItem(id: "label-multiple-one", kind: .event, title: "项目例会", date: "2027-01-13", endDate: "2027-01-13", allDay: true),
+                CalendarItem(id: "label-multiple-two", kind: .event, title: "晚上聚餐", date: "2027-01-13", endDate: "2027-01-13", allDay: true),
+                CalendarItem(id: "label-long", kind: .event, title: "提前准备资料参加年度项目复盘会议", date: "2027-01-14", endDate: "2027-01-14", allDay: true),
+                CalendarItem(id: "label-festival", kind: .countdown, title: "体检", date: "2027-01-15"),
+                CalendarItem(id: "label-birthday", kind: .birthday, title: "农历生日", date: "2027-01-29", lunar: LunarRule(month: 12, day: 22, leap: false))
+            ]
+        }
+        #endif
         rebuildOccurrences()
     }
 
@@ -471,8 +486,13 @@ final class CalendarStore: ObservableObject {
         let gridStart = weekStart.start(of: first)
         let cells = (0..<42).map { offset in
             let date = gridStart.adding(offset)
-            let kinds = Set(items(on: date).map(\.kind))
-            return CalendarCellSnapshot(day: date, facts: facts(date), kinds: EventKind.allCases.filter { kinds.contains($0) })
+            let records = items(on: date)
+            let kinds = Set(records.map(\.kind))
+            let title = records.count == 1
+                ? records[0].title.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ") : ""
+            return CalendarCellSnapshot(day: date, facts: facts(date),
+                                        kinds: EventKind.allCases.filter { kinds.contains($0) },
+                                        singleItemTitle: title.isEmpty ? nil : title)
         }
         // Keep nearby pages warm without allowing a long browsing session to grow this cache.
         if monthCacheOrder.count >= 9 { monthCache.removeValue(forKey: monthCacheOrder.removeFirst()) }

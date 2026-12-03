@@ -149,10 +149,21 @@ private struct CalendarDayCell: View, Equatable {
     let muted: Bool
     let facts: DayFacts?
     let kinds: [EventKind]
+    let singleItemTitle: String?
+
+    private var hasSpecialLabel: Bool {
+        facts?.festival.isEmpty == false || facts?.term?.isEmpty == false
+    }
+
+    private var primaryLabel: String {
+        if !hasSpecialLabel, let singleItemTitle { return singleItemTitle }
+        return facts?.shortLabel ?? ""
+    }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.day == rhs.day && lhs.selected == rhs.selected && lhs.isToday == rhs.isToday &&
-        lhs.muted == rhs.muted && lhs.facts == rhs.facts && lhs.kinds == rhs.kinds
+        lhs.muted == rhs.muted && lhs.facts == rhs.facts && lhs.kinds == rhs.kinds &&
+        lhs.singleItemTitle == rhs.singleItemTitle
     }
 
     var body: some View {
@@ -179,22 +190,39 @@ private struct CalendarDayCell: View, Equatable {
                             .offset(x: 5, y: -1)
                     }
                 }
-            Text(facts?.shortLabel ?? "")
+            Text(verbatim: primaryLabel)
                 .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(facts?.festival.isEmpty == false ? CalendarTheme.accent.opacity(muted ? 0.45 : 1) :
+                .foregroundStyle(facts?.festival.isEmpty == false || (!hasSpecialLabel && singleItemTitle != nil)
+                                 ? CalendarTheme.accent.opacity(muted ? 0.45 : 1) :
                                      CalendarTheme.ink.opacity(muted ? 0.31 : 0.56))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            HStack(spacing: 2) {
-                ForEach(kinds) { kind in
-                    Circle().fill(kind.color.opacity(muted ? 0.42 : 0.9)).frame(width: 4, height: 4)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("calendar-day-primary-\(day.key)")
+            Group {
+                if hasSpecialLabel, let singleItemTitle {
+                    Text(verbatim: singleItemTitle)
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(CalendarTheme.accent.opacity(muted ? 0.45 : 1))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .accessibilityIdentifier("calendar-day-title-\(day.key)")
+                } else {
+                    HStack(spacing: 2) {
+                        if singleItemTitle == nil {
+                            ForEach(kinds) { kind in
+                                Circle().fill(kind.color.opacity(muted ? 0.42 : 0.9)).frame(width: 4, height: 4)
+                            }
+                        }
+                    }
+                    .accessibilityHidden(true)
                 }
             }
-            .frame(height: 5)
+            .frame(maxWidth: .infinity, minHeight: 11, maxHeight: 11)
         }
         .frame(maxWidth: .infinity, minHeight: 55)
         .contentShape(Rectangle())
-        .accessibilityLabel([day.label, facts?.lunarText ?? "", facts?.festival ?? ""]
+        .accessibilityLabel([day.label, facts?.lunarText ?? "", facts?.festival ?? "", singleItemTitle ?? ""]
             .filter { !$0.isEmpty }.joined(separator: "，"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -226,11 +254,12 @@ struct MonthGrid: View {
                     Button { select(day) } label: {
                         CalendarDayCell(day: day, selected: day == selection, isToday: day == today,
                                         muted: day.month != selection.month, facts: cell.facts,
-                                        kinds: cell.kinds)
+                                        kinds: cell.kinds, singleItemTitle: cell.singleItemTitle)
                             .equatable()
                     }
                     .disabled(!day.supported)
                     .buttonStyle(CalendarDateButtonStyle())
+                    .accessibilityIdentifier("calendar-day-\(day.key)")
                     .contextMenu {
                         if day.supported {
                             Button { newItem(day) } label: { Label("新建事项", systemImage: "plus") }
@@ -352,7 +381,7 @@ struct WeekGrid: View {
                         Text(CivilDay.weekdays[day.weekday]).font(.caption2).foregroundStyle(.secondary)
                         Button { select(day) } label: {
                             CalendarDayCell(day: day, selected: selection == day, isToday: today == day,
-                                            muted: false, facts: store.facts(day), kinds: [])
+                                            muted: false, facts: store.facts(day), kinds: [], singleItemTitle: nil)
                                 .equatable()
                         }
                         .buttonStyle(CalendarDateButtonStyle())

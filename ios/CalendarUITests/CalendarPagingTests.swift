@@ -1,6 +1,30 @@
 import XCTest
 
 final class CalendarPagingTests: XCTestCase {
+    func testSingleArrangementTitlesInMonth() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--verify-month-labels"]
+        app.launch()
+        let single = app.buttons["calendar-day-2027-01-12"]
+        XCTAssertTrue(single.waitForExistence(timeout: 30))
+        XCTAssertTrue(single.label.contains("看牙"))
+        let holiday = app.buttons["calendar-day-2027-01-01"]
+        XCTAssertTrue(holiday.label.contains("元旦") && holiday.label.contains("新年出游"))
+        let festival = app.buttons["calendar-day-2027-01-15"]
+        XCTAssertTrue(festival.label.contains("腊八节") && festival.label.contains("体检"))
+        let multiple = app.buttons["calendar-day-2027-01-13"]
+        XCTAssertFalse(multiple.label.contains("项目例会") || multiple.label.contains("晚上聚餐"))
+        XCTAssertTrue(app.buttons["calendar-day-2027-01-14"].label.contains("提前准备资料参加年度项目复盘会议"))
+        XCTAssertTrue(app.buttons["calendar-day-2027-01-29"].label.contains("农历生日"))
+        single.tap()
+        waitFor(app.staticTexts["calendar-selected-date"], key: "label", toEqual: "1月12日")
+        attach(app, name: "1.7-Single-Arrangement-Titles")
+        app.scrollViews["calendar-pager"].swipeLeft()
+        app.scrollViews["calendar-pager"].swipeRight()
+        XCTAssertTrue(app.buttons["calendar-day-2027-01-12"].label.contains("看牙"))
+    }
+
     func testSettingsAndSharedWidgetPreviews() {
         continueAfterFailure = false
         let app = XCUIApplication()

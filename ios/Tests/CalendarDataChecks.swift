@@ -5,11 +5,12 @@ enum CalendarDataChecks {
     static func main() async throws {
         checkTimeZones()
         checkWeekStartsAndCacheInvalidation()
+        checkMonthEventTitles()
         try checkHolidayFeed()
         try await checkHolidayRefreshAndOfflineFallback()
         try checkBackupAndCalendarFiles()
         checkReminders()
-        print("Calendar time-zone, grid cache, holiday, reminder and file checks passed")
+        print("Calendar time-zone, month titles, grid cache, holiday, reminder and file checks passed")
     }
 
     private static func checkHolidayRefreshAndOfflineFallback() async throws {
@@ -92,6 +93,65 @@ enum CalendarDataChecks {
         precondition(leapFebruary.count == 29)
         let january = store.yearMonths(2027, weekStart: .sunday)[0]
         precondition(january.offset == 5 && january.count == 31)
+    }
+
+    private static func checkMonthEventTitles() {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let scripts = ["prototype/vendor/lunar-1.7.8.js", "prototype/dates.js", "ios/CalendarApp/NativeBridge.js"].map {
+            root.appendingPathComponent($0)
+        }
+        let suite = "calendar-month-titles-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(Data("[]".utf8), forKey: "personal-calendar-items-v1")
+        let store = CalendarStore(defaults: defaults, engine: CalendarEngine(scriptURLs: scripts))
+        let day = CivilDay(2027, 1, 12)
+        func cell(_ target: CivilDay = CivilDay(2027, 1, 12)) -> CalendarCellSnapshot {
+            store.monthCells(containing: target, weekStart: .monday).first { $0.day == target }!
+        }
+        precondition(cell().singleItemTitle == nil)
+        var appointment = CalendarItem(id: "month-title-one", kind: .event, title: "  看牙\n  复诊  ", date: day.key,
+                                       endDate: day.key, allDay: true)
+        store.save(appointment)
+        precondition(cell().singleItemTitle == "看牙 复诊")
+        appointment.title = "复诊改期确认"
+        store.save(appointment)
+        precondition(cell().singleItemTitle == appointment.title, "Renaming must invalidate the warm month title")
+
+        // Two events of the same kind still count as two arrangements, despite sharing one dot color.
+        let second = CalendarItem(id: "month-title-two", kind: .event, title: "会议", date: day.key,
+                                  endDate: day.key, allDay: true)
+        store.save(second)
+        precondition(cell().kinds == [.event] && cell().singleItemTitle == nil)
+        store.remove(second.id)
+        precondition(cell().singleItemTitle == appointment.title)
+
+        let linked = CalendarItem(id: "month-title-linked", kind: .event, title: "同步安排", date: day.key,
+                                  endDate: day.key, allDay: true, linkedSource: "测试日历")
+        store.setLinkedItems([linked])
+        precondition(cell().singleItemTitle == nil)
+        store.remove(appointment.id)
+        precondition(cell().singleItemTitle == linked.title)
+        store.setLinkedItems([])
+        precondition(cell().singleItemTitle == nil && cell().kinds.isEmpty)
+
+        let holiday = CivilDay(2027, 1, 1)
+        store.save(CalendarItem(id: "month-title-holiday", kind: .countdown, title: "新年出游", date: holiday.key))
+        precondition(cell(holiday).facts?.shortLabel == "元旦" && cell(holiday).singleItemTitle == "新年出游")
+        let term = CivilDay(2027, 1, 5)
+        store.save(CalendarItem(id: "month-title-term", kind: .countdown, title: "取快递", date: term.key))
+        precondition(cell(term).facts?.term == "小寒" && cell(term).singleItemTitle == "取快递")
+
+        let birthday = CivilDay(2027, 1, 29)
+        store.save(CalendarItem(id: "month-title-birthday", kind: .birthday, title: "农历生日", date: birthday.key,
+                                lunar: LunarRule(month: 12, day: 22, leap: false)))
+        precondition(cell(birthday).singleItemTitle == "农历生日")
+        precondition(cell(CivilDay(2027, 1, 19)).singleItemTitle == nil)
+
+        store.save(CalendarItem(id: "month-title-span", kind: .event, title: "跨月安排", date: "2027-01-31",
+                                endDate: "2027-02-02", allDay: true))
+        precondition(cell(CivilDay(2027, 2, 1)).singleItemTitle == "跨月安排")
+        precondition(cell(CivilDay(2027, 2, 3)).singleItemTitle == nil)
     }
 
     private static func checkReminders() {

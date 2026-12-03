@@ -67,6 +67,9 @@ jobs:
           sleep 3
           xcrun simctl spawn "$device" launchctl list | grep -F app.personalglass.calendar
           xcrun simctl io "$device" screenshot ios/build-output/iPhone-18-Pro-Max.png
+          xcrun simctl launch --terminate-running-process "$device" app.personalglass.calendar --verify-month-labels
+          sleep 2
+          xcrun simctl io "$device" screenshot ios/build-output/iPhone-18-Pro-Max-Month-Titles.png
           xcrun simctl launch --terminate-running-process "$device" app.personalglass.calendar --verify-calendar-paging --verify-dark-mode
           sleep 2
           xcrun simctl io "$device" screenshot ios/build-output/iPhone-18-Pro-Max-Dark.png
@@ -86,6 +89,7 @@ jobs:
           path: |
             ios/build-output/PersonalCalendar.ipa.sha256
             ios/build-output/iPhone-18-Pro-Max.png
+            ios/build-output/iPhone-18-Pro-Max-Month-Titles.png
             ios/build-output/iPhone-18-Pro-Max-Import.png
             ios/build-output/iPhone-18-Pro-Max-Dark.png
             ios/build-output/iPhone-18-Pro-Max-Settings.png
